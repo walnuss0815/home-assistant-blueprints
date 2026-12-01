@@ -6,7 +6,7 @@ Turns lights on when a motion or presence sensor triggers and off again after no
 
 - **Profiles:** Night (time window) and Day (default). Night can use its own lights, off-delay and turn-on behavior.
 - **Operation modes:** turn on and off, only turn off (never turn on), only turn on (never turn off).
-- **Overrides:** block turn-on, block turn-off, or block both, each driven by entities and states.
+- **Overrides:** block turn-on, block turn-off, or block both, each driven by entities and states. Optionally, a turn-on block turns the lights off when it starts.
 - **Illuminance:** optional condition, only turn on below a threshold.
 - **Brightness and color:** optional fixed brightness and color on turn-on, per profile.
 - **Adaptive Lighting:** compatible, including sleep mode.
@@ -21,6 +21,10 @@ Lights switched on manually do not start the off-timer. It starts only when a pr
 - Optional: the [Adaptive Lighting](https://github.com/basnijholt/adaptive-lighting) custom integration, an illuminance sensor, an alarm control panel
 
 ## How it works
+
+### Turn-on block
+
+With "Turn lights off when turn-on gets blocked", all lights (including Night lights) that are on are turned off once when the turn-on block starts, also with presence. Lights switched on by hand during the block stay on. Nothing is turned off in "Only turn on" mode, while a turn-off or block-both block is active, or while the alarm is triggered.
 
 ### Illuminance
 
@@ -82,6 +86,7 @@ Keep "Control brightness and color" off. Lights are then turned on without brigh
 | Input | Required | Default | Description |
 | ----- | -------- | ------- | ----------- |
 | `block_on_entities` / `block_on_states` | no | none / `on` | While any entity has one of the states, lights are not turned on but still turned off. |
+| `block_on_turn_off` | no | `false` | When the turn-on block starts, turn off all lights that are on, once. Skipped in "Only turn on" mode, during a turn-off or block-both block, and while the alarm is triggered. |
 | `block_off_entities` / `block_off_states` | no | none / `on` | While any entity has one of the states, lights are not turned off but still turned on. When the block ends, the off-timer starts. |
 | `block_both_entities` / `block_both_states` | no | none / `on` | While any entity has one of the states, nothing happens (except armed away). |
 | `illuminance_sensor` | no | none | Only turn on when below the threshold. |
@@ -100,6 +105,7 @@ Keep "Control brightness and color" off. Lights are then turned on without brigh
 - Saving any automation fires a reload event, which restarts a running off-delay of this automation. Lights then stay on a little longer.
 - After a Home Assistant restart, every light that is off counts as "just turned off", so the illuminance condition is ignored for the grace period.
 - A block entity that becomes unavailable counts as not blocking.
+- A turn-on block entity coming back from unavailable or unknown does not count as the block starting, so the lights are not turned off.
 - A presence, illuminance or alarm panel entity coming back from unavailable does not turn the lights on, even if the room is now dark (prevents lights turning on after a restart). The next presence start does.
 - The alarm restore compares the time each light turned on with the time the alarm triggered. After a Home Assistant restart during an alarm, every light that is on is turned off when the alarm ends without presence. A light switched off and on again during the alarm is also treated as an alarm light.
 - When an alarm ends, Adaptive Lighting adapts every light of this automation that is still on, including lights that are not in the Adaptive Lighting instance.

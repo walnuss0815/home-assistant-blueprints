@@ -73,6 +73,7 @@ automation:
           - input_boolean.cinema
         block_on_states:
           - "on"
+        block_on_turn_off: true
         block_off_entities:
           - input_boolean.keep_on
         block_off_states:
