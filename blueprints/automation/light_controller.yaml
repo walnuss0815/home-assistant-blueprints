@@ -220,6 +220,17 @@ blueprint:
           selector:
             text:
               multiple: true
+        block_on_turn_off:
+          name: Turn lights off when turn-on gets blocked
+          description: >
+            When the turn-on block above starts, all lights that are on are
+            turned off once, also with presence. Lights switched on by hand
+            during the block stay on. Skipped in "Only turn on" mode, while
+            a turn-off or block-both block is active, and while the alarm is
+            triggered.
+          default: false
+          selector:
+            boolean:
         block_off_entities:
           name: Block turn-off - entities
           description: >
@@ -348,6 +359,8 @@ blueprint:
 mode: restart
 
 trigger_variables:
+  block_on_entities: !input block_on_entities
+  block_on_states: !input block_on_states
   block_off_entities: !input block_off_entities
   block_off_states: !input block_off_states
   block_both_entities: !input block_both_entities
@@ -385,6 +398,12 @@ triggers:
       {{ not (block_off_entities | select('is_state', block_off_states) | list | count > 0
               or block_both_entities | select('is_state', block_both_states) | list | count > 0) }}
     id: block_released
+  # Fires when the turn-on block starts (for "Turn lights off when turn-on
+  # gets blocked").
+  - trigger: template
+    value_template: >
+      {{ block_on_entities | select('is_state', block_on_states) | list | count > 0 }}
+    id: block_on_started
   # Restart / reload drops a running delay, so re-check afterwards. Saving any
   # automation fires the reload event and restarts a running off-delay.
   - trigger: homeassistant
@@ -438,12 +457,23 @@ conditions:
          or (trigger.from_state is not none
              and trigger.entity_id == (lux_sensor if trigger.id == 'lux_dark' else alarm_panel)
              and trigger.from_state.state not in ['unavailable', 'unknown']) }}
+  # Drop the turn-on block start if instant off is disabled or would be
+  # skipped, or the entity only came back from unavailable.
+  - condition: template
+    value_template: >
+      {{ trigger.id != 'block_on_started'
+         or (block_on_turn_off
+             and trigger.from_state is not none
+             and trigger.from_state.state not in ['unavailable', 'unknown']
+             and operation_mode != 'on_only'
+             and alarm_state != 'triggered'
+             and block_off_entities | select('is_state', block_off_states) | list | count == 0
+             and block_both_entities | select('is_state', block_both_states) | list | count == 0) }}
 
 variables:
   light_entities: !input light_entities
   operation_mode: !input operation_mode
-  block_on_entities: !input block_on_entities
-  block_on_states: !input block_on_states
+  block_on_turn_off: !input block_on_turn_off
   lux_grace: !input illuminance_ignore_after_off
   adaptive_switch: !input adaptive_lighting_switch
   day_wait: !input day_wait
@@ -585,6 +615,18 @@ actions:
             target:
               entity_id: "{{ all_lights }}"
           - stop: Armed away
+      # ---------- Turn-on block started -> lights off once ----------
+      - alias: Turn-on blocked - all lights off
+        conditions:
+          - condition: trigger
+            id: block_on_started
+          - condition: template
+            value_template: "{{ all_lights | select('is_state', 'on') | list | count > 0 }}"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ all_lights }}"
+          - stop: Turn-on blocked
   # Wait the active profile's off-delay (also after a turn-off block ends).
   - if:
       - condition: trigger
