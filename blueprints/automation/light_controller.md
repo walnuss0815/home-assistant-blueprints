@@ -28,6 +28,16 @@ With "Turn lights off when turn-on gets blocked", all lights (including Night li
 
 With "Turn lights on when the turn-on block ends", lights are turned on as for new motion when the turn-on block or block-both ends while someone is present, including lights switched off by hand during the block. Useful with presence sensors that stay on, which would otherwise keep the room dark until presence ends and starts again.
 
+### Combining conditions
+
+Each block matches when any of its entities is in one of its states. For a combination such as "TV playing and guest mode off", create a Template binary sensor helper and use it as the block entity:
+
+1. Go to **Settings** > **Devices & services** > **Helpers** > **Create helper** > **Template** > **Binary sensor**.
+2. Enter a state template, for example `{{ is_state('media_player.tv', 'playing') and is_state('input_boolean.guest_mode', 'off') }}`.
+3. Pick the new binary sensor as a block entity and keep the state `on`.
+
+Do not use the lights of this automation in the template, because the automation switches them itself.
+
 ### Illuminance
 
 Stale lux readings (the sensor still reports the value from when the lights were on) are handled in two ways:
