@@ -408,20 +408,22 @@ triggers:
       {{ not (block_off_entities | select('is_state', block_off_states) | list | count > 0
               or block_both_entities | select('is_state', block_both_states) | list | count > 0) }}
     id: block_released
-  # Fires when the turn-on block starts (for "Turn lights off when turn-on
-  # gets blocked").
+  # Fires when the turn-on block starts. Only set up if "Turn lights off when
+  # turn-on gets blocked" is on, so it adds no runs or traces otherwise.
   - trigger: template
     value_template: >
       {{ block_on_entities | select('is_state', block_on_states) | list | count > 0 }}
     id: block_on_started
-  # Fires when turn-on is no longer blocked while presence is detected (for
-  # "Turn lights on when the turn-on block ends").
+    enabled: !input block_on_turn_off
+  # Fires when turn-on is no longer blocked while presence is detected. Only
+  # set up if "Turn lights on when the turn-on block ends" is on.
   - trigger: template
     value_template: >
       {{ not (block_on_entities | select('is_state', block_on_states) | list | count > 0
               or block_both_entities | select('is_state', block_both_states) | list | count > 0)
          and motion_entities | select('is_state', 'on') | list | count > 0 }}
     id: block_on_ended
+    enabled: !input block_on_end_turn_on
   # Restart / reload drops a running delay, so re-check afterwards. Saving any
   # automation fires the reload event and restarts a running off-delay.
   - trigger: homeassistant
@@ -475,25 +477,23 @@ conditions:
          or (trigger.from_state is not none
              and trigger.entity_id == (lux_sensor if trigger.id == 'lux_dark' else alarm_panel)
              and trigger.from_state.state not in ['unavailable', 'unknown']) }}
-  # Drop the turn-on block start if instant off is disabled or would be
-  # skipped, or the entity only came back from unavailable.
+  # Drop the turn-on block start if instant off would be skipped, or the
+  # entity only came back from unavailable.
   - condition: template
     value_template: >
       {{ trigger.id != 'block_on_started'
-         or (block_on_turn_off
-             and trigger.from_state is not none
+         or (trigger.from_state is not none
              and trigger.from_state.state not in ['unavailable', 'unknown']
              and operation_mode != 'on_only'
              and alarm_state != 'triggered'
              and block_off_entities | select('is_state', block_off_states) | list | count == 0
              and block_both_entities | select('is_state', block_both_states) | list | count == 0) }}
-  # Drop the block end if the option is disabled, presence started instead
-  # (motion_on handles that), or the entity went to / came from unavailable.
+  # Drop the block end if presence started instead (motion_on handles that),
+  # or the entity went to / came from unavailable.
   - condition: template
     value_template: >
       {{ trigger.id != 'block_on_ended'
-         or (block_on_end_turn_on
-             and trigger.entity_id in block_on_entities + block_both_entities
+         or (trigger.entity_id in block_on_entities + block_both_entities
              and trigger.from_state is not none and trigger.to_state is not none
              and trigger.from_state.state not in ['unavailable', 'unknown']
              and trigger.to_state.state not in ['unavailable', 'unknown']) }}
@@ -507,8 +507,6 @@ conditions:
 variables:
   light_entities: !input light_entities
   operation_mode: !input operation_mode
-  block_on_turn_off: !input block_on_turn_off
-  block_on_end_turn_on: !input block_on_end_turn_on
   lux_grace: !input illuminance_ignore_after_off
   adaptive_switch: !input adaptive_lighting_switch
   day_wait: !input day_wait
