@@ -74,6 +74,7 @@ automation:
         block_on_states:
           - "on"
         block_on_turn_off: true
+        block_on_end_turn_on: true
         block_off_entities:
           - input_boolean.keep_on
         block_off_states:

@@ -231,6 +231,16 @@ blueprint:
           default: false
           selector:
             boolean:
+        block_on_end_turn_on:
+          name: Turn lights on when the turn-on block ends
+          description: >
+            When the turn-on block or the block-both block ends while
+            presence is detected, lights are turned on as for new motion
+            (illuminance, operation mode and Night profile apply), including
+            lights switched off by hand during the block.
+          default: false
+          selector:
+            boolean:
         block_off_entities:
           name: Block turn-off - entities
           description: >
@@ -404,6 +414,14 @@ triggers:
     value_template: >
       {{ block_on_entities | select('is_state', block_on_states) | list | count > 0 }}
     id: block_on_started
+  # Fires when turn-on is no longer blocked while presence is detected (for
+  # "Turn lights on when the turn-on block ends").
+  - trigger: template
+    value_template: >
+      {{ not (block_on_entities | select('is_state', block_on_states) | list | count > 0
+              or block_both_entities | select('is_state', block_both_states) | list | count > 0)
+         and motion_entities | select('is_state', 'on') | list | count > 0 }}
+    id: block_on_ended
   # Restart / reload drops a running delay, so re-check afterwards. Saving any
   # automation fires the reload event and restarts a running off-delay.
   - trigger: homeassistant
@@ -469,11 +487,28 @@ conditions:
              and alarm_state != 'triggered'
              and block_off_entities | select('is_state', block_off_states) | list | count == 0
              and block_both_entities | select('is_state', block_both_states) | list | count == 0) }}
+  # Drop the block end if the option is disabled, presence started instead
+  # (motion_on handles that), or the entity went to / came from unavailable.
+  - condition: template
+    value_template: >
+      {{ trigger.id != 'block_on_ended'
+         or (block_on_end_turn_on
+             and trigger.entity_id in block_on_entities + block_both_entities
+             and trigger.from_state is not none and trigger.to_state is not none
+             and trigger.from_state.state not in ['unavailable', 'unknown']
+             and trigger.to_state.state not in ['unavailable', 'unknown']) }}
+  # With presence, a released turn-off block does nothing, and when
+  # block-both ends it would cancel the block_on_ended run.
+  - condition: template
+    value_template: >
+      {{ trigger.id != 'block_released'
+         or motion_entities | select('is_state', 'on') | list | count == 0 }}
 
 variables:
   light_entities: !input light_entities
   operation_mode: !input operation_mode
   block_on_turn_off: !input block_on_turn_off
+  block_on_end_turn_on: !input block_on_end_turn_on
   lux_grace: !input illuminance_ignore_after_off
   adaptive_switch: !input adaptive_lighting_switch
   day_wait: !input day_wait
@@ -652,9 +687,11 @@ actions:
               - motion_on
               - lux_dark
               - alarm_away_ended
-          # Illuminance / alarm trigger: only if presence started after the lights went off.
+              - block_on_ended
+          # Illuminance / alarm trigger: only if presence started after the
+          # lights went off. A block end also turns on lights switched off by hand.
           - condition: template
-            value_template: "{{ trigger.id == 'motion_on' or presence_after_lights_off }}"
+            value_template: "{{ trigger.id in ['motion_on', 'block_on_ended'] or presence_after_lights_off }}"
           - condition: template
             value_template: "{{ operation_mode != 'off_only' }}"
           - condition: template
