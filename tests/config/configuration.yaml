@@ -2,6 +2,55 @@
 # and "<name>_full" (every input set). Use fake entity IDs.
 # Blueprint paths are relative to blueprints/<domain>/ and live under "repo/".
 automation:
+  - alias: fan_controller_min
+    use_blueprint:
+      path: repo/fan_controller.yaml
+      input:
+        fans:
+          - fan.bathroom
+        humidity_sensors:
+          - sensor.bathroom_humidity
+  - alias: fan_controller_full
+    use_blueprint:
+      path: repo/fan_controller.yaml
+      input:
+        fans:
+          - fan.bathroom
+          - switch.bathroom_fan
+        humidity_sensors:
+          - sensor.bathroom_humidity
+          - sensor.shower_humidity
+        humidity_on: 65
+        humidity_off: 55
+        reference_sensor: sensor.hallway_humidity
+        reference_on_offset: 12
+        reference_off_offset: 4
+        min_runtime:
+          hours: 0
+          minutes: 3
+          seconds: 0
+        overrun:
+          hours: 0
+          minutes: 5
+          seconds: 0
+        max_runtime:
+          hours: 2
+          minutes: 0
+          seconds: 0
+        room_entities:
+          - light.bathroom
+          - binary_sensor.bathroom_motion
+        room_delay:
+          hours: 0
+          minutes: 2
+          seconds: 0
+        quiet_from: "22:00:00"
+        quiet_until: "06:00:00"
+        block_entities:
+          - binary_sensor.bathroom_window
+        block_states:
+          - "on"
+          - open
   - alias: humidity_notification_min
     use_blueprint:
       path: repo/humidity_notification.yaml

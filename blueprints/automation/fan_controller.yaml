@@ -1,0 +1,391 @@
+blueprint:
+  name: Fan Controller (Humidity, with runtime limits)
+  author: walnuss0815
+  domain: automation
+  description: >-
+    Turns a bathroom fan on at high humidity and off again once the room is dry
+    or the maximum runtime is reached. Also limits fans turned on by hand.
+    Optional reference sensor, start by room use, quiet hours and blocking
+    entities.
+
+
+    [Documentation](https://github.com/walnuss0815/home-assistant-blueprints/blob/main/blueprints/automation/fan_controller.md)
+  source_url: https://github.com/walnuss0815/home-assistant-blueprints/blob/main/blueprints/automation/fan_controller.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    section_basic:
+      name: Fans & humidity
+      icon: mdi:fan
+      input:
+        fans:
+          name: Fans
+          description: >-
+            Fans or switches of this room. They act as one group: turning one
+            on or off by hand does the same to all.
+          selector:
+            entity:
+              filter:
+                - domain:
+                    - fan
+                    - switch
+              multiple: true
+        humidity_sensors:
+          name: Humidity sensors
+          description: The highest value counts. Unavailable sensors are ignored.
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: humidity
+              multiple: true
+        humidity_on:
+          name: Turn on above
+          description: The fan starts above this humidity.
+          default: 70
+          selector:
+            number:
+              min: 1
+              max: 100
+              step: 1
+              unit_of_measurement: "%"
+              mode: slider
+        humidity_off:
+          name: Turn off below
+          description: >-
+            The room counts as dry below this humidity. Must be lower than the
+            turn-on limit.
+          default: 60
+          selector:
+            number:
+              min: 1
+              max: 100
+              step: 1
+              unit_of_measurement: "%"
+              mode: slider
+
+    section_reference:
+      name: Reference sensor
+      icon: mdi:water-percent
+      collapsed: true
+      input:
+        reference_sensor:
+          name: Reference humidity sensor (optional)
+          description: >-
+            Sensor in another room, e.g. the hallway. If set, the differences
+            below replace the two limits above. While it is unavailable, the
+            limits above are used.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: humidity
+        reference_on_offset:
+          name: Turn on above reference by
+          description: The fan starts this many percentage points above the reference.
+          default: 15
+          selector:
+            number:
+              min: 1
+              max: 50
+              step: 1
+              unit_of_measurement: "%"
+              mode: slider
+        reference_off_offset:
+          name: Turn off below reference plus
+          description: >-
+            The room counts as dry when it is less than this many percentage
+            points above the reference. Must be lower than the value above.
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 50
+              step: 1
+              unit_of_measurement: "%"
+              mode: slider
+
+    section_runtime:
+      name: Runtime
+      icon: mdi:timer-outline
+      collapsed: true
+      input:
+        min_runtime:
+          name: Minimum runtime
+          description: The fan runs at least this long, also when turned on by hand.
+          default:
+            hours: 0
+            minutes: 5
+            seconds: 0
+          selector:
+            duration:
+        overrun:
+          name: Overrun
+          description: >-
+            How long the fan keeps running after the room is dry and no longer
+            in use.
+          default:
+            hours: 0
+            minutes: 10
+            seconds: 0
+          selector:
+            duration:
+        max_runtime:
+          name: Maximum runtime
+          description: >-
+            The fan is always turned off after this time. It then stays off
+            until the room is dry and empty.
+          default:
+            hours: 1
+            minutes: 0
+            seconds: 0
+          selector:
+            duration:
+
+    section_room:
+      name: Start by room use
+      icon: mdi:motion-sensor
+      collapsed: true
+      input:
+        room_entities:
+          name: Lights and presence sensors (optional)
+          description: The room is in use while any of them is on.
+          default: []
+          selector:
+            entity:
+              filter:
+                - domain: light
+                - domain: binary_sensor
+                  device_class:
+                    - motion
+                    - occupancy
+                    - presence
+              multiple: true
+        room_delay:
+          name: Start after
+          description: The fan starts when the room has been in use for this long.
+          default:
+            hours: 0
+            minutes: 5
+            seconds: 0
+          selector:
+            duration:
+
+    section_conditions:
+      name: Quiet hours & blocks
+      icon: mdi:shield-lock-outline
+      collapsed: true
+      input:
+        quiet_from:
+          name: Quiet hours start
+          description: >-
+            The fan is not started automatically during quiet hours. A running
+            fan finishes normally. Same start and end time disables them.
+          default: "00:00:00"
+          selector:
+            time:
+        quiet_until:
+          name: Quiet hours end
+          description: May be on the next day (e.g. 22:00 to 06:00).
+          default: "00:00:00"
+          selector:
+            time:
+        block_entities:
+          name: Block - entities
+          description: >-
+            When one of these enters one of the states below, e.g. a window is
+            opened, the fan is turned off. It is not started automatically
+            until the block ends.
+          default: []
+          selector:
+            entity:
+              multiple: true
+        block_states:
+          name: Block - states
+          description: States of the entities above that block the fan.
+          default:
+            - "on"
+          selector:
+            text:
+              multiple: true
+
+# Runs only evaluate and switch, nothing waits. Queued, so that triggers caused
+# by switching the fans are not lost.
+mode: queued
+max_exceeded: silent
+
+trigger_variables:
+  fans: !input fans
+  humidity_sensors: !input humidity_sensors
+  humidity_on: !input humidity_on
+  humidity_off: !input humidity_off
+  reference_sensor: !input reference_sensor
+  reference_on_offset: !input reference_on_offset
+  reference_off_offset: !input reference_off_offset
+  min_runtime: !input min_runtime
+  overrun: !input overrun
+  max_runtime: !input max_runtime
+  room_entities: !input room_entities
+  room_delay: !input room_delay
+  quiet_from: !input quiet_from
+  quiet_until: !input quiet_until
+  block_entities: !input block_entities
+  block_states: !input block_states
+
+# Template triggers fire only when the result changes to true. Those with now()
+# are checked once per minute.
+triggers:
+  - trigger: state
+    entity_id: !input fans
+    from: "off"
+    to: "on"
+    id: fan_on
+  - trigger: state
+    entity_id: !input fans
+    from: "on"
+    to: "off"
+    id: fan_off
+  - trigger: template
+    value_template: &high >
+      {% set values = humidity_sensors | map('states') | select('is_number') | map('float') | list %}
+      {% set reference = states(reference_sensor) if reference_sensor else none %}
+      {% set limit = reference | float + reference_on_offset if is_number(reference) else humidity_on %}
+      {{ values | count > 0 and values | max > limit }}
+    id: humid
+  - trigger: template
+    value_template: &room_used "{{ room_entities | select('is_state', 'on') | list | count > 0 }}"
+    for: !input room_delay
+    id: room_used
+  - trigger: template
+    value_template: &allowed >
+      {% set t = now().strftime('%H:%M:%S') %}
+      {% set quiet = quiet_from != quiet_until and (
+           (quiet_from < quiet_until and quiet_from <= t < quiet_until)
+           or (quiet_from > quiet_until and (t >= quiet_from or t < quiet_until))) %}
+      {{ not quiet and block_entities | select('is_state', block_states) | list | count == 0 }}
+    id: allowed
+  - trigger: homeassistant
+    event: start
+    id: start
+  # Dry and empty for the overrun time.
+  - trigger: template
+    value_template: &rested >
+      {% set values = humidity_sensors | map('states') | select('is_number') | map('float') | list %}
+      {% set reference = states(reference_sensor) if reference_sensor else none %}
+      {% set limit = reference | float + reference_off_offset if is_number(reference) else humidity_off %}
+      {{ values | count > 0 and values | max < limit
+         and room_entities | select('is_state', 'on') | list | count == 0 }}
+    for: !input overrun
+    id: overrun_over
+  - trigger: template
+    value_template: &min_over >
+      {% set on = expand(fans) | selectattr('state', 'eq', 'on') | map(attribute='last_changed') | list %}
+      {{ on | count > 0 and now() - on | min >= timedelta(**min_runtime) }}
+    id: min_over
+  - trigger: template
+    value_template: >
+      {% set on = expand(fans) | selectattr('state', 'eq', 'on') | map(attribute='last_changed') | list %}
+      {{ on | count > 0 and now() - on | min >= timedelta(**max_runtime) }}
+    id: max_over
+  - trigger: template
+    value_template: "{{ block_entities | select('is_state', block_states) | list | count > 0 }}"
+    id: block_started
+  # The remaining triggers only release the stay-off lock, see "locked".
+  - trigger: template
+    value_template: >
+      {% set values = humidity_sensors | map('states') | select('is_number') | map('float') | list %}
+      {% set reference = states(reference_sensor) if reference_sensor else none %}
+      {% set limit = reference | float + reference_off_offset if is_number(reference) else humidity_off %}
+      {{ values | count > 0 and values | max < limit
+         and (room_entities + fans) | select('is_state', 'on') | list | count == 0 }}
+    id: release
+  - trigger: state
+    entity_id: !input fans
+    from:
+      - unavailable
+      - unknown
+    to: "off"
+    id: fan_back
+  - trigger: template
+    value_template: >
+      {{ block_entities | select('is_state', block_states) | list | count > 0
+         and fans | select('is_state', 'on') | list | count == 0 }}
+    id: block_stopped
+
+variables:
+  fans_on: "{{ fans | select('is_state', 'on') | list }}"
+  high: *high
+  allowed: *allowed
+  rested: *rested
+  min_over: *min_over
+  # In use for the whole start delay.
+  room_long: >
+    {% set on = expand(room_entities) | selectattr('state', 'eq', 'on') | map(attribute='last_changed') | list %}
+    {{ on | count > 0 and now() - on | min >= timedelta(**room_delay) }}
+  # The room was left during this run and its overrun is not over yet.
+  room_overrun: >
+    {% set on = expand(fans) | selectattr('state', 'eq', 'on') | map(attribute='last_changed') | list %}
+    {% set left = expand(room_entities) | selectattr('state', 'eq', 'off') | map(attribute='last_changed') | list %}
+    {{ on | count > 0 and left | count > 0 and left | max > on | min
+       and now() - left | max < timedelta(**overrun) }}
+  # Stay-off lock without a helper: the fan went off after the last run of this
+  # automation. While all fans are off, runs that do not start the fan only
+  # happen to release the lock, so every other trigger must yield "none" then.
+  locked: >
+    {% set off = expand(fans) | selectattr('state', 'eq', 'off') | map(attribute='last_changed') | list %}
+    {% set last_run = this.attributes.last_triggered | default(none) %}
+    {{ last_run is not none and off | count > 0
+       and as_timestamp(off | max) > as_timestamp(last_run) }}
+  decision: >
+    {% set id = trigger.id | default('') %}
+    {% if id == 'fan_on' %}turn_on
+    {% elif id in ['fan_off', 'max_over', 'block_started'] and fans_on %}turn_off
+    {% elif id in ['overrun_over', 'min_over'] and fans_on and rested and min_over and not room_overrun %}turn_off
+    {% elif id in ['humid', 'room_used', 'allowed'] and not fans_on and allowed and not locked
+          and (high or id == 'room_used' or room_long) %}turn_on
+    {% elif id == 'start' %}{{ 'turn_on' if not fans_on and allowed and high else 'release' }}
+    {% elif id == 'release' or (id == 'fan_back' and rested and not fans_on)
+          or (id == 'block_stopped' and trigger.entity_id in fans) %}release
+    {% else %}none{% endif %}
+
+conditions:
+  - condition: template
+    value_template: "{{ decision != 'none' }}"
+
+actions:
+  - choose:
+      - alias: Turn on
+        conditions:
+          - condition: template
+            value_template: "{{ decision == 'turn_on' }}"
+        sequence:
+          # The first fan that turns on logs the warning, so once per start.
+          - if:
+              - condition: template
+                value_template: >
+                  {{ trigger.id == 'fan_on' and fans_on | count == 1
+                     and reference_sensor not in ['', none] and not is_number(states(reference_sensor)) }}
+            then:
+              - action: system_log.write
+                data:
+                  level: warning
+                  message: >-
+                    {{ this.attributes.friendly_name | default(this.entity_id) }}:
+                    reference sensor {{ reference_sensor }} is unavailable,
+                    using the fixed humidity limits
+          - if:
+              - condition: template
+                value_template: "{{ fans | select('is_state', 'off') | list | count > 0 }}"
+            then:
+              - action: homeassistant.turn_on
+                target:
+                  entity_id: "{{ fans | select('is_state', 'off') | list }}"
+      - alias: Turn off
+        conditions:
+          - condition: template
+            value_template: "{{ decision == 'turn_off' }}"
+        sequence:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ fans }}"
