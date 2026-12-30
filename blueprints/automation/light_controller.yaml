@@ -605,12 +605,13 @@ actions:
           - action: light.turn_off
             target:
               entity_id: "{{ alarm_lights }}"
-  # Alarm over: hand the lights back to Adaptive Lighting.
+  # Alarm over: hand the lights back to Adaptive Lighting. Not when armed away:
+  # it would send a turn-on to lights that are being turned off.
   - if:
       - condition: trigger
         id: alarm_cleared
       - condition: template
-        value_template: "{{ adaptive_switch not in ['', none] }}"
+        value_template: "{{ adaptive_switch not in ['', none] and not alarm_away }}"
     then:
       - action: adaptive_lighting.set_manual_control
         data:
