@@ -274,6 +274,113 @@ automation:
               message: Off released
         dim_step: 10
         double_press_time: 400
+  - alias: zha_ikea_tradfri_remote_min
+    use_blueprint:
+      path: repo/zha_ikea_tradfri_remote.yaml
+      input:
+        remote: "00000000000000000000000000000002"
+  - alias: zha_ikea_tradfri_remote_full
+    use_blueprint:
+      path: repo/zha_ikea_tradfri_remote.yaml
+      input:
+        remote: "00000000000000000000000000000002"
+        lights:
+          entity_id:
+            - light.room
+          area_id: living_room
+          exclude:
+            entity_id:
+              - light.room_strip
+        centre_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Centre pressed
+        centre_double_press: true
+        centre_double_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Centre double pressed
+        centre_hold_actions:
+          - action: persistent_notification.create
+            data:
+              message: Centre held
+        up_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Up pressed
+        up_double_press: true
+        up_double_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Up double pressed
+        up_hold_mode: repeat
+        up_hold_actions:
+          - action: persistent_notification.create
+            data:
+              message: Up held
+        up_release_actions:
+          - action: persistent_notification.create
+            data:
+              message: Up released
+        down_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Down pressed
+        down_double_press: true
+        down_double_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Down double pressed
+        down_hold_mode: once
+        down_hold_actions:
+          - action: persistent_notification.create
+            data:
+              message: Down held
+        down_release_actions:
+          - action: persistent_notification.create
+            data:
+              message: Down released
+        left_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Left pressed
+        left_double_press: true
+        left_double_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Left double pressed
+        left_hold_mode: repeat
+        left_hold_actions:
+          - action: persistent_notification.create
+            data:
+              message: Left held
+        left_release_actions:
+          - action: persistent_notification.create
+            data:
+              message: Left released
+        right_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Right pressed
+        right_double_press: true
+        right_double_press_actions:
+          - action: persistent_notification.create
+            data:
+              message: Right double pressed
+        right_hold_mode: once
+        right_hold_actions:
+          - action: persistent_notification.create
+            data:
+              message: Right held
+        right_release_actions:
+          - action: persistent_notification.create
+            data:
+              message: Right released
+        dim_press_step: 15
+        dim_hold_step: 10
+        temp_press_step: 500
+        temp_hold_step: 150
+        double_press_time: 400
   - alias: zha_tuya_plant_sensor_min
     use_blueprint:
       path: repo/zha_tuya_plant_sensor.yaml

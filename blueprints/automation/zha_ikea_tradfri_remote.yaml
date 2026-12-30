@@ -1,0 +1,741 @@
+blueprint:
+  name: ZHA IKEA TRADFRI remote control
+  author: walnuss0815
+  domain: automation
+  description: >-
+    Controls lights with the five-button IKEA TRADFRI remote control on ZHA:
+    turn on or off, change brightness and colour temperature. Press, double
+    press, hold and release can run custom actions instead.
+
+
+    [Documentation](https://github.com/walnuss0815/home-assistant-blueprints/blob/main/blueprints/automation/zha_ikea_tradfri_remote.md)
+  source_url: https://github.com/walnuss0815/home-assistant-blueprints/blob/main/blueprints/automation/zha_ikea_tradfri_remote.yaml
+  homeassistant:
+    min_version: 2026.11.0
+  input:
+    section_basic:
+      name: Remote & lights
+      icon: mdi:remote
+      input:
+        remote:
+          name: Remote
+          description: IKEA TRADFRI remote control connected through ZHA.
+          selector:
+            device:
+              filter:
+                - integration: zha
+                  manufacturer: IKEA of Sweden
+                  model: TRADFRI remote control
+        lights:
+          name: Lights
+          description: >-
+            Lights to control. Leave empty to use the remote for custom
+            actions only.
+          default: {}
+          selector:
+            target:
+              entity:
+                - domain: light
+    section_centre:
+      name: Centre button
+      icon: mdi:power
+      collapsed: true
+      input:
+        centre_press_actions:
+          name: Centre - press
+          description: >-
+            Turns all lights off if any light is on, otherwise turns all on.
+            Replace the action to do something else.
+          default:
+            - if:
+                - condition: template
+                  value_template: "{{ any_on }}"
+              then:
+                - action: light.turn_off
+                  target: "{{ light_target }}"
+              else:
+                - action: light.turn_on
+                  target: "{{ light_target }}"
+          selector:
+            action:
+        centre_double_press:
+          name: Centre - use double press
+          description: >-
+            Delays a single press of this button by the double press time.
+          default: false
+          selector:
+            boolean:
+        centre_double_press_actions:
+          name: Centre - double press
+          description: Only used if "Centre - use double press" is on.
+          default: []
+          selector:
+            action:
+        centre_hold_actions:
+          name: Centre - hold
+          description: >-
+            Runs once per hold. The press actions always run first, because
+            the remote reports a press before it reports the hold.
+          default: []
+          selector:
+            action:
+    section_up:
+      name: Dim up button
+      icon: mdi:brightness-7
+      collapsed: true
+      input:
+        up_press_actions:
+          name: Dim up - press
+          description: >-
+            Makes the lights brighter by one step by default. Replace the action to
+            do something else.
+          default:
+            - action: light.turn_on
+              target: "{{ light_target }}"
+              data:
+                brightness_step_pct: "{{ dim_press_step }}"
+          selector:
+            action:
+        up_double_press:
+          name: Dim up - use double press
+          description: >-
+            Delays a single press of this button by the double press time.
+          default: false
+          selector:
+            boolean:
+        up_double_press_actions:
+          name: Dim up - double press
+          description: Only used if "Dim up - use double press" is on.
+          default: []
+          selector:
+            action:
+        up_hold_mode:
+          name: Dim up - hold
+          description: What happens while the button is held.
+          default: dim
+          selector:
+            select:
+              options:
+                - label: Dim the lights up
+                  value: dim
+                - label: Run the hold actions once
+                  value: once
+                - label: Repeat the hold actions until release
+                  value: repeat
+        up_hold_actions:
+          name: Dim up - hold actions
+          description: Only used if "Dim up - hold" is not set to dim.
+          default: []
+          selector:
+            action:
+        up_release_actions:
+          name: Dim up - release after hold
+          description: Actions to run when the button is released after a hold.
+          default: []
+          selector:
+            action:
+    section_down:
+      name: Dim down button
+      icon: mdi:brightness-5
+      collapsed: true
+      input:
+        down_press_actions:
+          name: Dim down - press
+          description: >-
+            Makes the lights darker by one step by default. Replace the action to
+            do something else.
+          default:
+            - action: light.turn_on
+              target: "{{ light_target }}"
+              data:
+                brightness_step_pct: "{{ -dim_press_step }}"
+          selector:
+            action:
+        down_double_press:
+          name: Dim down - use double press
+          description: >-
+            Delays a single press of this button by the double press time.
+          default: false
+          selector:
+            boolean:
+        down_double_press_actions:
+          name: Dim down - double press
+          description: Only used if "Dim down - use double press" is on.
+          default: []
+          selector:
+            action:
+        down_hold_mode:
+          name: Dim down - hold
+          description: What happens while the button is held.
+          default: dim
+          selector:
+            select:
+              options:
+                - label: Dim the lights down
+                  value: dim
+                - label: Run the hold actions once
+                  value: once
+                - label: Repeat the hold actions until release
+                  value: repeat
+        down_hold_actions:
+          name: Dim down - hold actions
+          description: Only used if "Dim down - hold" is not set to dim.
+          default: []
+          selector:
+            action:
+        down_release_actions:
+          name: Dim down - release after hold
+          description: Actions to run when the button is released after a hold.
+          default: []
+          selector:
+            action:
+    section_left:
+      name: Left button
+      icon: mdi:arrow-left-bold
+      collapsed: true
+      input:
+        left_press_actions:
+          name: Left - press
+          description: >-
+            Makes the light warmer by one step by default. Replace the action to
+            do something else.
+          default:
+            - action: light.turn_on
+              target: "{{ temp_target }}"
+              data:
+                color_temp_kelvin: "{{ warmer_kelvin }}"
+          selector:
+            action:
+        left_double_press:
+          name: Left - use double press
+          description: >-
+            Delays a single press of this button by the double press time.
+          default: false
+          selector:
+            boolean:
+        left_double_press_actions:
+          name: Left - double press
+          description: Only used if "Left - use double press" is on.
+          default: []
+          selector:
+            action:
+        left_hold_mode:
+          name: Left - hold
+          description: What happens while the button is held.
+          default: temperature
+          selector:
+            select:
+              options:
+                - label: Make the light warmer
+                  value: temperature
+                - label: Run the hold actions once
+                  value: once
+                - label: Repeat the hold actions until release
+                  value: repeat
+        left_hold_actions:
+          name: Left - hold actions
+          description: Only used if "Left - hold" is not set to the default.
+          default: []
+          selector:
+            action:
+        left_release_actions:
+          name: Left - release after hold
+          description: Actions to run when the button is released after a hold.
+          default: []
+          selector:
+            action:
+    section_right:
+      name: Right button
+      icon: mdi:arrow-right-bold
+      collapsed: true
+      input:
+        right_press_actions:
+          name: Right - press
+          description: >-
+            Makes the light cooler by one step by default. Replace the action to
+            do something else.
+          default:
+            - action: light.turn_on
+              target: "{{ temp_target }}"
+              data:
+                color_temp_kelvin: "{{ cooler_kelvin }}"
+          selector:
+            action:
+        right_double_press:
+          name: Right - use double press
+          description: >-
+            Delays a single press of this button by the double press time.
+          default: false
+          selector:
+            boolean:
+        right_double_press_actions:
+          name: Right - double press
+          description: Only used if "Right - use double press" is on.
+          default: []
+          selector:
+            action:
+        right_hold_mode:
+          name: Right - hold
+          description: What happens while the button is held.
+          default: temperature
+          selector:
+            select:
+              options:
+                - label: Make the light cooler
+                  value: temperature
+                - label: Run the hold actions once
+                  value: once
+                - label: Repeat the hold actions until release
+                  value: repeat
+        right_hold_actions:
+          name: Right - hold actions
+          description: Only used if "Right - hold" is not set to the default.
+          default: []
+          selector:
+            action:
+        right_release_actions:
+          name: Right - release after hold
+          description: Actions to run when the button is released after a hold.
+          default: []
+          selector:
+            action:
+    section_tuning:
+      name: Steps & double press
+      icon: mdi:tune
+      collapsed: true
+      input:
+        dim_press_step:
+          name: Brightness step per press
+          description: >-
+            Brightness change for one press.
+          default: 10
+          selector:
+            number:
+              min: 1
+              max: 50
+              step: 1
+              unit_of_measurement: "%"
+        dim_hold_step:
+          name: Brightness step while held
+          description: >-
+            Brightness change per step, about four steps per second.
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 50
+              step: 1
+              unit_of_measurement: "%"
+        temp_press_step:
+          name: Colour temperature step per press
+          description: >-
+            Colour temperature change for one press.
+          default: 250
+          selector:
+            number:
+              min: 50
+              max: 2000
+              step: 50
+              unit_of_measurement: K
+        temp_hold_step:
+          name: Colour temperature step while held
+          description: >-
+            Colour temperature change per step, about four steps per second.
+          default: 100
+          selector:
+            number:
+              min: 10
+              max: 1000
+              step: 10
+              unit_of_measurement: K
+        double_press_time:
+          name: Double press time
+          description: >-
+            Longest time between the two presses of a double press.
+          default: 500
+          selector:
+            number:
+              min: 200
+              max: 2000
+              step: 50
+              unit_of_measurement: ms
+
+# Parallel: a release or a new press must not cut off custom actions that are
+# still running. The hold loop stops itself, see below.
+mode: parallel
+max: 20
+max_exceeded: silent
+
+triggers:
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: turn_on
+    id: press_centre
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: dim_up
+    id: press_up
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: dim_down
+    id: press_down
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: left
+    id: press_left
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: right
+    id: press_right
+  # A press may become a hold. This second run waits for it, see below.
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: turn_on
+    id: hold_centre
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_press
+    subtype: dim_up
+    id: hold_up
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_press
+    subtype: dim_down
+    id: hold_down
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_press
+    subtype: left
+    id: hold_left
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_press
+    subtype: right
+    id: hold_right
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_release
+    subtype: dim_up
+    id: release_up
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_release
+    subtype: dim_down
+    id: release_down
+  # Only ends the hold loop. The event does not tell which arrow was released.
+  - trigger: event
+    event_type: zha_event
+    event_data:
+      device_id: !input remote
+      command: release
+      cluster_id: 5
+      endpoint_id: 1
+    id: release_arrow
+
+variables:
+  lights: !input lights
+  # An empty target is an error, an empty entity list is not.
+  light_target: "{{ lights or {'entity_id': []} }}"
+  # The lights behind the target, without its excluded entities. Like Home
+  # Assistant does, skip hidden entities unless they are selected directly.
+  light_entities: >-
+    {% set ns = namespace(found=[], result=[]) %}
+    {% for block in [lights.get('exclude') or {}, lights] %}
+      {% set labels = [block.get('label_id') or []] | flatten %}
+      {% set areas = [block.get('area_id') or [],
+                      [block.get('floor_id') or []] | flatten | map('floor_areas') | list,
+                      labels | map('label_areas') | list] | flatten %}
+      {% set devices = [block.get('device_id') or [],
+                        labels | map('label_devices') | list] | flatten %}
+      {% set indirect = [areas | map('area_entities') | list,
+                         devices | map('device_entities') | list,
+                         labels | map('label_entities') | list] | flatten %}
+      {% set direct = [block.get('entity_id') or []] | flatten %}
+      {% if loop.first %}
+        {% set ns.found = direct + indirect %}
+      {% else %}
+        {% set ns.result = direct + indirect | reject('is_hidden_entity') | list %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.result | unique | select('match', 'light[.]') | reject('in', ns.found) | list }}
+  any_on: "{{ light_entities | select('is_state', 'on') | list | length > 0 }}"
+  temp_lights: >-
+    {% set ns = namespace(result=[]) %}
+    {% for light in light_entities if is_state(light, 'on')
+       and 'color_temp' in (state_attr(light, 'supported_color_modes') or []) %}
+      {% set ns.result = ns.result + [light] %}
+    {% endfor %}
+    {{ ns.result }}
+  temp_target: "{{ {'entity_id': temp_lights} }}"
+  # The range that all of these lights support.
+  temp_min: >-
+    {{ temp_lights | map('state_attr', 'min_color_temp_kelvin')
+       | select('number') | list | max | default(2000) }}
+  temp_max: >-
+    {{ temp_lights | map('state_attr', 'max_color_temp_kelvin')
+       | select('number') | list | min | default(6500) }}
+  # Lights showing a colour have no colour temperature.
+  temp_now: >-
+    {{ temp_lights | map('state_attr', 'color_temp_kelvin')
+       | select('number') | list | average(3000) | round | int }}
+  dim_press_step: !input dim_press_step
+  dim_hold_step: !input dim_hold_step
+  temp_press_step: !input temp_press_step
+  temp_hold_step: !input temp_hold_step
+  warmer_kelvin: "{{ [[temp_now - temp_press_step, temp_min] | max, temp_max] | min | int }}"
+  cooler_kelvin: "{{ [[temp_now + temp_press_step, temp_min] | max, temp_max] | min | int }}"
+  centre_double_press: !input centre_double_press
+  up_double_press: !input up_double_press
+  down_double_press: !input down_double_press
+  left_double_press: !input left_double_press
+  right_double_press: !input right_double_press
+  up_hold_mode: !input up_hold_mode
+  down_hold_mode: !input down_hold_mode
+  left_hold_mode: !input left_hold_mode
+  right_hold_mode: !input right_hold_mode
+  double_press: >-
+    {{ {'press_centre': centre_double_press,
+        'press_up': up_double_press,
+        'press_down': down_double_press,
+        'press_left': left_double_press,
+        'press_right': right_double_press}.get(trigger.id, false) }}
+  hold_mode: >-
+    {{ {'hold_up': up_hold_mode,
+        'hold_down': down_hold_mode,
+        'hold_left': left_hold_mode,
+        'hold_right': right_hold_mode}.get(trigger.id, 'once') }}
+
+actions:
+  - variables:
+      started: "{{ as_timestamp(state_attr(this.entity_id, 'last_triggered')) }}"
+  - if:
+      - condition: template
+        value_template: "{{ double_press }}"
+    then:
+      - wait_for_trigger:
+          - trigger: device
+            domain: zha
+            device_id: !input remote
+            type: remote_button_short_press
+            subtype: turn_on
+            id: press_centre
+          - trigger: device
+            domain: zha
+            device_id: !input remote
+            type: remote_button_short_press
+            subtype: dim_up
+            id: press_up
+          - trigger: device
+            domain: zha
+            device_id: !input remote
+            type: remote_button_short_press
+            subtype: dim_down
+            id: press_down
+          - trigger: device
+            domain: zha
+            device_id: !input remote
+            type: remote_button_short_press
+            subtype: left
+            id: press_left
+          - trigger: device
+            domain: zha
+            device_id: !input remote
+            type: remote_button_short_press
+            subtype: right
+            id: press_right
+          - trigger: event
+            event_type: zha_ikea_tradfri_remote_double_press
+            event_data:
+              entity_id: "{{ this.entity_id }}"
+            id: second_press
+        timeout:
+          milliseconds: !input double_press_time
+      - variables:
+          next_press: "{{ wait.trigger.id if wait.trigger else 'none' }}"
+      # This run is the second press, the first one runs the actions.
+      - if:
+          - condition: template
+            value_template: "{{ next_press == 'second_press' }}"
+        then:
+          - stop: Second press of a double press
+      - if:
+          - condition: template
+            value_template: "{{ next_press == trigger.id }}"
+        then:
+          # Give the run of the second press time to start listening.
+          - delay:
+              milliseconds: 100
+          - event: zha_ikea_tradfri_remote_double_press
+            event_data:
+              entity_id: "{{ this.entity_id }}"
+          - choose:
+              - conditions:
+                  - condition: trigger
+                    id: press_centre
+                sequence: !input centre_double_press_actions
+              - conditions:
+                  - condition: trigger
+                    id: press_up
+                sequence: !input up_double_press_actions
+              - conditions:
+                  - condition: trigger
+                    id: press_down
+                sequence: !input down_double_press_actions
+              - conditions:
+                  - condition: trigger
+                    id: press_left
+                sequence: !input left_double_press_actions
+              - conditions:
+                  - condition: trigger
+                    id: press_right
+                sequence: !input right_double_press_actions
+          - stop: Double press
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: press_centre
+        sequence: !input centre_press_actions
+      - conditions:
+          - condition: trigger
+            id: press_up
+        sequence: !input up_press_actions
+      - conditions:
+          - condition: trigger
+            id: press_down
+        sequence: !input down_press_actions
+      - conditions:
+          - condition: trigger
+            id: press_left
+        sequence: !input left_press_actions
+      - conditions:
+          - condition: trigger
+            id: press_right
+        sequence: !input right_press_actions
+      - conditions:
+          - condition: trigger
+            id: release_up
+        sequence: !input up_release_actions
+      - conditions:
+          - condition: trigger
+            id: release_down
+        sequence: !input down_release_actions
+      - conditions:
+          - condition: trigger
+            id: hold_centre
+        sequence:
+          # The remote may repeat the hold event. Waiting for the first one
+          # after a press runs the actions only once per hold.
+          - wait_for_trigger:
+              - trigger: event
+                event_type: zha_event
+                event_data:
+                  device_id: !input remote
+                  command: move_to_level_with_on_off
+                  cluster_id: 8
+                  endpoint_id: 1
+            timeout:
+              seconds: 5
+            continue_on_timeout: false
+          - sequence: !input centre_hold_actions
+    default:
+      - condition: template
+        value_template: "{{ trigger.id.startswith('hold_') }}"
+      - parallel:
+          - repeat:
+              # Any later button event changes last_triggered and ends the
+              # loop. The time limit covers a lost release event.
+              while:
+                - condition: template
+                  value_template: >-
+                    {{ repeat.first
+                       or (hold_mode != 'once'
+                           and as_timestamp(state_attr(this.entity_id, 'last_triggered')) == started
+                           and now().timestamp() - started < 30) }}
+              sequence:
+                - choose:
+                    - conditions:
+                        - condition: template
+                          value_template: "{{ hold_mode == 'dim' }}"
+                      sequence:
+                        - action: light.turn_on
+                          target: "{{ light_target }}"
+                          data:
+                            brightness_step_pct: "{{ dim_hold_step if trigger.id == 'hold_up' else -dim_hold_step }}"
+                            transition: 0.25
+                    - conditions:
+                        - condition: template
+                          value_template: "{{ hold_mode == 'temperature' }}"
+                      sequence:
+                        # Counts from the start value, the lights may report
+                        # their new state too late.
+                        - action: light.turn_on
+                          target: "{{ temp_target }}"
+                          data:
+                            color_temp_kelvin: >-
+                              {% set change = temp_hold_step * repeat.index %}
+                              {% set kelvin = temp_now + (change if trigger.id == 'hold_right' else -change) %}
+                              {{ [[kelvin, temp_min] | max, temp_max] | min | int }}
+                            transition: 0.25
+                    - conditions:
+                        - condition: trigger
+                          id: hold_up
+                      sequence: !input up_hold_actions
+                    - conditions:
+                        - condition: trigger
+                          id: hold_down
+                      sequence: !input down_hold_actions
+                    - conditions:
+                        - condition: trigger
+                          id: hold_left
+                      sequence: !input left_hold_actions
+                    - conditions:
+                        - condition: trigger
+                          id: hold_right
+                      sequence: !input right_hold_actions
+                - delay:
+                    milliseconds: "{{ 500 if hold_mode == 'repeat' else 250 }}"
+          # Only the run of the hold knows which arrow gets released.
+          - if:
+              - condition: trigger
+                id:
+                  - hold_left
+                  - hold_right
+            then:
+              - wait_for_trigger:
+                  - trigger: event
+                    event_type: zha_event
+                    event_data:
+                      device_id: !input remote
+                      command: release
+                      cluster_id: 5
+                      endpoint_id: 1
+                timeout:
+                  seconds: 30
+                continue_on_timeout: false
+              - choose:
+                  - conditions:
+                      - condition: trigger
+                        id: hold_left
+                    sequence: !input left_release_actions
+                  - conditions:
+                      - condition: trigger
+                        id: hold_right
+                    sequence: !input right_release_actions
