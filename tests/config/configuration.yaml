@@ -219,6 +219,61 @@ automation:
           hours: 0
           minutes: 5
           seconds: 0
+  # Device triggers need a known device, see tests/config/storage/.
+  - alias: zha_ikea_rodret_dimmer_min
+    use_blueprint:
+      path: repo/zha_ikea_rodret_dimmer.yaml
+      input:
+        remote: "00000000000000000000000000000001"
+  - alias: zha_ikea_rodret_dimmer_full
+    use_blueprint:
+      path: repo/zha_ikea_rodret_dimmer.yaml
+      input:
+        remote: "00000000000000000000000000000001"
+        lights:
+          entity_id:
+            - light.room
+          area_id: living_room
+        on_press_actions:
+          - action: scene.turn_on
+            target:
+              entity_id: scene.evening
+        on_double_press: true
+        on_double_press_actions:
+          - action: light.turn_on
+            target:
+              entity_id: light.room
+            data:
+              brightness_pct: 100
+        on_hold_mode: repeat
+        on_hold_actions:
+          - action: media_player.volume_up
+            target:
+              entity_id: media_player.living_room
+        on_release_actions:
+          - action: persistent_notification.create
+            data:
+              message: On released
+        off_press_actions:
+          - action: light.turn_off
+            target:
+              entity_id: light.room
+        off_double_press: true
+        off_double_press_actions:
+          - action: homeassistant.turn_off
+            target:
+              area_id: living_room
+        off_hold_mode: once
+        off_hold_actions:
+          - action: media_player.media_stop
+            target:
+              entity_id: media_player.living_room
+        off_release_actions:
+          - action: persistent_notification.create
+            data:
+              message: Off released
+        dim_step: 10
+        double_press_time: 400
   - alias: zha_tuya_plant_sensor_min
     use_blueprint:
       path: repo/zha_tuya_plant_sensor.yaml

@@ -29,6 +29,8 @@ config() {
     cp -r "$ROOT/blueprints/$d/." "$tmp/tree/blueprints/$d/repo/"
   done
   cp "$ROOT/tests/config/configuration.yaml" "$tmp/tree/"
+  # Fake devices: check_config rejects device triggers of unknown devices.
+  cp -r "$ROOT/tests/config/storage" "$tmp/tree/.storage"
 
   echo "Home Assistant: $HA_VERSION"
   cid="$("$ENGINE" create --entrypoint "" "ghcr.io/home-assistant/home-assistant:$HA_VERSION" \
