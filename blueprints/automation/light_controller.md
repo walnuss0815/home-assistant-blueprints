@@ -22,6 +22,10 @@ Lights switched on manually do not start the off-timer. It starts only when a pr
 
 ## How it works
 
+### Light groups
+
+A light group counts as on as soon as one of its lights is on. Motion then does not turn on the remaining lights of the group. To avoid this, select the lights one by one instead of the group. Motion then turns on every selected light that is off, even if you switched on only one of them on purpose.
+
 ### Turn-on block
 
 With "Turn lights off when turn-on gets blocked", all lights (including Night lights) that are on are turned off once when the turn-on block starts, also with presence. Lights switched on by hand during the block stay on. Nothing is turned off in "Only turn on" mode, while a turn-off or block-both block is active, or while the alarm is triggered.
@@ -113,6 +117,16 @@ Keep "Control brightness and color" off. Lights are then turned on without brigh
 | `adaptive_lighting_switch` | no | none | Main switch of the Adaptive Lighting instance. Manual control is reset before turning on. |
 | `alarm_panel` | no | none | Alarm control panel, see the table above. |
 
+## Troubleshooting
+
+If the lights stay off although motion is detected, check these causes. The automation's trace shows which condition stopped the run.
+
+- **Illuminance:** the sensor reads at or above the threshold, or still shows an old, higher value. Raise the threshold, increase "Ignore illuminance after lights went off for", or remove the sensor.
+- **Sensor was already on:** only a sensor turning on counts as new motion. Lights switched off by hand stay off until a sensor turns off and on again.
+- **Sensor came back from unavailable or unknown as on:** this does not count as new motion.
+- **Turn-on is not allowed:** a turn-on block or block-both is active, the alarm is armed away / vacation, the operation mode is "Only turn off", or "Allow automatic turn-on at night" is off.
+- **Light group:** one light of the group is already on, see [Light groups](#light-groups).
+
 ## Known limitations
 
 - Saving any automation fires a reload event, which restarts a running off-delay of this automation. Lights then stay on a little longer.
@@ -122,4 +136,4 @@ Keep "Control brightness and color" off. Lights are then turned on without brigh
 - A block entity going to or coming back from unavailable or unknown does not count as the block ending, so the lights are not turned back on.
 - A presence, illuminance or alarm panel entity coming back from unavailable does not turn the lights on, even if the room is now dark (prevents lights turning on after a restart). The next presence start does.
 - The alarm restore compares the time each light turned on with the time the alarm triggered. After a Home Assistant restart during an alarm, every light that is on is turned off when the alarm ends without presence. A light switched off and on again during the alarm is also treated as an alarm light.
-- When an alarm ends, Adaptive Lighting adapts every light of this automation that is still on, including lights that are not in the Adaptive Lighting instance.
+- When an alarm ends in a state other than armed away / vacation, Adaptive Lighting adapts every light of this automation that is still on, including lights that are not in the Adaptive Lighting instance.
