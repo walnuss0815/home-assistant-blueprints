@@ -36,6 +36,8 @@ Custom Home Assistant blueprints by walnuss0815. Published from `github.com/waln
 
 Each blueprint needs two test instances: `<name>_min` (required inputs only) and `<name>_full` (every input set), fake entity IDs. Automations are a list, scripts are a map keyed by script id.
 
+Device triggers are rejected for unknown devices, so their fake devices (and config entries) are defined in `tests/config/storage/`, copied to `.storage`.
+
 CI checks structure only: schema, selectors, required inputs, generated config validity. It does not render templates or test behaviour, and does not run on the `min_version`.
 
 ## Dependencies (Renovate)

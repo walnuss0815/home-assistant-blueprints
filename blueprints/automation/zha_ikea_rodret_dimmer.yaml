@@ -1,0 +1,333 @@
+blueprint:
+  name: ZHA IKEA RODRET dimmer
+  author: walnuss0815
+  domain: automation
+  description: >-
+    Controls lights with an IKEA RODRET dimmer on ZHA: press to turn on or
+    off, hold to dim. Press, double press, hold and release can run custom
+    actions instead.
+
+
+    [Documentation](https://github.com/walnuss0815/home-assistant-blueprints/blob/main/blueprints/automation/zha_ikea_rodret_dimmer.md)
+  source_url: https://github.com/walnuss0815/home-assistant-blueprints/blob/main/blueprints/automation/zha_ikea_rodret_dimmer.yaml
+  homeassistant:
+    min_version: 2026.11.0
+  input:
+    section_basic:
+      name: Remote & lights
+      icon: mdi:remote
+      input:
+        remote:
+          name: Remote
+          description: IKEA RODRET dimmer connected through ZHA.
+          selector:
+            device:
+              filter:
+                - integration: zha
+                  manufacturer: IKEA of Sweden
+                  model: RODRET Dimmer
+                - integration: zha
+                  manufacturer: IKEA of Sweden
+                  model: RODRET wireless dimmer
+        lights:
+          name: Lights
+          description: >-
+            Lights to control. Leave empty to use the remote for custom
+            actions only.
+          default: {}
+          selector:
+            target:
+              entity:
+                - domain: light
+    section_on:
+      name: On button
+      icon: mdi:lightbulb-on
+      collapsed: true
+      input:
+        on_press_actions:
+          name: On - press
+          description: >-
+            Turns the lights on by default. Replace the action to do something
+            else.
+          default:
+            - action: light.turn_on
+              target: "{{ light_target }}"
+          selector:
+            action:
+        on_double_press:
+          name: On - use double press
+          description: >-
+            Delays a single press of this button by the double press time.
+          default: false
+          selector:
+            boolean:
+        on_double_press_actions:
+          name: On - double press
+          description: Only used if "On - use double press" is on.
+          default: []
+          selector:
+            action:
+        on_hold_mode:
+          name: On - hold
+          description: What happens while the button is held.
+          default: dim
+          selector:
+            select:
+              options:
+                - label: Dim the lights up
+                  value: dim
+                - label: Run the hold actions once
+                  value: once
+                - label: Repeat the hold actions until release
+                  value: repeat
+        on_hold_actions:
+          name: On - hold actions
+          description: Only used if "On - hold" is not set to dim.
+          default: []
+          selector:
+            action:
+        on_release_actions:
+          name: On - release after hold
+          description: Actions to run when the button is released after a hold.
+          default: []
+          selector:
+            action:
+    section_off:
+      name: Off button
+      icon: mdi:lightbulb-off
+      collapsed: true
+      input:
+        off_press_actions:
+          name: Off - press
+          description: >-
+            Turns the lights off by default. Replace the action to do
+            something else.
+          default:
+            - action: light.turn_off
+              target: "{{ light_target }}"
+          selector:
+            action:
+        off_double_press:
+          name: Off - use double press
+          description: >-
+            Delays a single press of this button by the double press time.
+          default: false
+          selector:
+            boolean:
+        off_double_press_actions:
+          name: Off - double press
+          description: Only used if "Off - use double press" is on.
+          default: []
+          selector:
+            action:
+        off_hold_mode:
+          name: Off - hold
+          description: What happens while the button is held.
+          default: dim
+          selector:
+            select:
+              options:
+                - label: Dim the lights down
+                  value: dim
+                - label: Run the hold actions once
+                  value: once
+                - label: Repeat the hold actions until release
+                  value: repeat
+        off_hold_actions:
+          name: Off - hold actions
+          description: Only used if "Off - hold" is not set to dim.
+          default: []
+          selector:
+            action:
+        off_release_actions:
+          name: Off - release after hold
+          description: Actions to run when the button is released after a hold.
+          default: []
+          selector:
+            action:
+    section_tuning:
+      name: Dimming & double press
+      icon: mdi:tune
+      collapsed: true
+      input:
+        dim_step:
+          name: Dimming step
+          description: >-
+            Brightness change per step while a button is held, about four steps
+            per second. Higher is faster.
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 50
+              unit_of_measurement: "%"
+        double_press_time:
+          name: Double press time
+          description: Longest time between the two presses of a double press.
+          default: 500
+          selector:
+            number:
+              min: 200
+              max: 2000
+              step: 50
+              unit_of_measurement: ms
+
+# Parallel: a release or a new press must not cut off custom actions that are
+# still running. The hold loop stops itself, see below.
+mode: parallel
+max_exceeded: silent
+
+triggers:
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: turn_on
+    id: press_on
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_short_press
+    subtype: turn_off
+    id: press_off
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_press
+    subtype: dim_up
+    id: hold_on
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_press
+    subtype: dim_down
+    id: hold_off
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_release
+    subtype: dim_up
+    id: release_on
+  - trigger: device
+    domain: zha
+    device_id: !input remote
+    type: remote_button_long_release
+    subtype: dim_down
+    id: release_off
+
+variables:
+  lights: !input lights
+  # An empty target is an error, an empty entity list is not.
+  light_target: "{{ lights or {'entity_id': []} }}"
+  on_double_press: !input on_double_press
+  off_double_press: !input off_double_press
+  on_hold_mode: !input on_hold_mode
+  off_hold_mode: !input off_hold_mode
+  hold_mode: "{{ on_hold_mode if trigger.id == 'hold_on' else off_hold_mode }}"
+  dim_step: !input dim_step
+
+actions:
+  - variables:
+      started: "{{ as_timestamp(state_attr(this.entity_id, 'last_triggered')) }}"
+  - if:
+      - condition: template
+        value_template: >-
+          {{ (trigger.id == 'press_on' and on_double_press)
+             or (trigger.id == 'press_off' and off_double_press) }}
+    then:
+      - wait_for_trigger:
+          - trigger: device
+            domain: zha
+            device_id: !input remote
+            type: remote_button_short_press
+            subtype: turn_on
+            id: press_on
+          - trigger: device
+            domain: zha
+            device_id: !input remote
+            type: remote_button_short_press
+            subtype: turn_off
+            id: press_off
+          - trigger: event
+            event_type: zha_ikea_rodret_dimmer_double_press
+            event_data:
+              entity_id: "{{ this.entity_id }}"
+            id: second_press
+        timeout:
+          milliseconds: !input double_press_time
+      - variables:
+          next_press: "{{ wait.trigger.id if wait.trigger else 'none' }}"
+      # This run is the second press, the first one runs the actions.
+      - if:
+          - condition: template
+            value_template: "{{ next_press == 'second_press' }}"
+        then:
+          - stop: Second press of a double press
+      - if:
+          - condition: template
+            value_template: "{{ next_press == trigger.id }}"
+        then:
+          # Give the run of the second press time to start listening.
+          - delay:
+              milliseconds: 100
+          - event: zha_ikea_rodret_dimmer_double_press
+            event_data:
+              entity_id: "{{ this.entity_id }}"
+          - choose:
+              - conditions:
+                  - condition: trigger
+                    id: press_on
+                sequence: !input on_double_press_actions
+            default: !input off_double_press_actions
+          - stop: Double press
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: press_on
+        sequence: !input on_press_actions
+      - conditions:
+          - condition: trigger
+            id: press_off
+        sequence: !input off_press_actions
+      - conditions:
+          - condition: trigger
+            id: release_on
+        sequence: !input on_release_actions
+      - conditions:
+          - condition: trigger
+            id: release_off
+        sequence: !input off_release_actions
+      - conditions:
+          - condition: trigger
+            id:
+              - hold_on
+              - hold_off
+        sequence:
+          - repeat:
+              # Any later button event changes last_triggered and ends the
+              # loop. The time limit covers a lost release event.
+              while:
+                - condition: template
+                  value_template: >-
+                    {{ repeat.first
+                       or (hold_mode != 'once'
+                           and as_timestamp(state_attr(this.entity_id, 'last_triggered')) == started
+                           and now().timestamp() - started < 30) }}
+              sequence:
+                - choose:
+                    - conditions:
+                        - condition: template
+                          value_template: "{{ hold_mode == 'dim' }}"
+                      sequence:
+                        - action: light.turn_on
+                          target: "{{ light_target }}"
+                          data:
+                            brightness_step_pct: "{{ dim_step if trigger.id == 'hold_on' else -dim_step }}"
+                            transition: 0.25
+                    - conditions:
+                        - condition: trigger
+                          id: hold_on
+                      sequence: !input on_hold_actions
+                  default: !input off_hold_actions
+                - delay:
+                    milliseconds: "{{ 250 if hold_mode == 'dim' else 500 }}"
