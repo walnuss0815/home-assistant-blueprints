@@ -134,8 +134,9 @@ blueprint:
         max_runtime:
           name: Maximum runtime
           description: >-
-            The fan is always turned off after this time. It then stays off
-            until the room is dry and empty.
+            The fan is always turned off after this time. If the humidity is
+            still above the turn-on limit or the room is in use, it then stays
+            off until the room is dry and empty.
           default:
             hours: 1
             minutes: 0
@@ -318,6 +319,10 @@ variables:
   high: *high
   allowed: *allowed
   rested: *rested
+  # A stop now needs no lock: the next rise above the turn-on limit is a new event.
+  low: >
+    {{ not high and humidity_sensors | map('states') | select('is_number') | list | count > 0
+       and room_entities | select('is_state', 'on') | list | count == 0 }}
   min_over: *min_over
   # In use for the whole start delay.
   room_long: >
@@ -345,7 +350,7 @@ variables:
     {% elif id in ['humid', 'room_used', 'allowed'] and not fans_on and allowed and not locked
           and (high or id == 'room_used' or room_long) %}turn_on
     {% elif id == 'start' %}{{ 'turn_on' if not fans_on and allowed and high else 'release' }}
-    {% elif id == 'release' or (id == 'fan_back' and rested and not fans_on)
+    {% elif id == 'release' or (id in ['fan_off', 'fan_back'] and low and not fans_on)
           or (id == 'block_stopped' and trigger.entity_id in fans) %}release
     {% else %}none{% endif %}
 
