@@ -26,11 +26,16 @@ The fan starts when the highest humidity rises above the turn-on limit, or when 
 | Reason | Behavior |
 | ------ | -------- |
 | Dry and empty | The fan stops when the humidity is below the turn-off limit, the room is not in use, and both the overrun and the minimum runtime are over. |
-| Maximum runtime | Always stops the fan. It then stays off, see below. |
-| Turned off by hand | It then stays off, see below. |
+| Maximum runtime | Always stops the fan. It may then stay off, see below. |
+| Turned off by hand | It may then stay off, see below. |
 | Block starts | Stops the fan at once. It may start again when the block ends. |
 
-After the maximum runtime or a stop by hand, the fan does not start automatically until the room has been dry and empty at the same time. Turning it on by hand is always possible.
+After the maximum runtime or a stop by hand, the next automatic start depends on the room at the moment of the stop:
+
+- **Humidity not above the turn-on limit and room not in use:** the fan starts again as usual, e.g. the next time the humidity rises above the turn-on limit.
+- **Otherwise, or if no humidity sensor is available:** the fan does not start automatically until the room has been dry and empty at the same time.
+
+Turning it on by hand is always possible.
 
 ### Turned on by hand
 
@@ -90,4 +95,5 @@ All fans of one automation act as one group with a shared runtime. For independe
 - Saving this automation during the overrun drops the overrun timer. The fan then stops at the maximum runtime at the latest.
 - If a room entity is already on when Home Assistant starts, it starts the fan only after the room was empty once.
 - The automation uses its own "last triggered" time to remember that the fan must stay off. Running it by hand with "Run actions" clears that.
+- A fan turned off by hand just below the turn-on limit starts again as soon as the humidity rises above it, even by a small change.
 - A fan turned off by hand while a block is active may start again when the block ends.
