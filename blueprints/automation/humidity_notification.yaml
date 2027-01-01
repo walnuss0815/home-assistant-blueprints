@@ -75,13 +75,16 @@ triggers:
       for: !input hold_time
 
 variables:
-  sensor_id: "{{ trigger.entity_id }}"
-  sensor: "{{ trigger.to_state.name }}"
+  # A manual start has no triggering entity, these stay empty then.
+  sensor_id: "{{ trigger.entity_id | default('') }}"
+  sensor: "{{ trigger.to_state.name if sensor_id else '' }}"
   # climate, humidifier and weather entities carry the humidity in an attribute
   value: >-
     {%- set s = trigger.to_state -%}
-    {{ s.state if s.domain == 'sensor' else s.attributes.current_humidity | default(s.attributes.humidity) }} %
-  area: "{{ area_name(trigger.entity_id) or '' }}"
+    {%- if sensor_id -%}
+      {{ s.state if s.domain == 'sensor' else s.attributes.current_humidity | default(s.attributes.humidity) }} %
+    {%- endif -%}
+  area: "{{ area_name(sensor_id) or '' if sensor_id else '' }}"
   watched: !input sensors
   limit: !input threshold
   # Resolves the target like the trigger does, Home Assistant has no template function for it.
@@ -104,11 +107,11 @@ variables:
       | select('match', 'sensor[.]')
       | select('is_state_attr', 'device_class', 'humidity') | list -%}
     {#- The last entry is the reading at the crossing, used if the entity has no reading anymore. -#}
-    {%- for id in ids + [trigger.entity_id, none] -%}
+    {%- for id in ids + ([sensor_id, none] if sensor_id else []) -%}
       {%- set s = states[id] if id else trigger.to_state -%}
       {%- if s and s.entity_id not in ns.listed | map(attribute='id') | list -%}
         {%- set raw = s.state if s.domain == 'sensor' else s.attributes.current_humidity | default(s.attributes.humidity) -%}
-        {%- if raw | is_number and (s.entity_id == trigger.entity_id or raw | float > limit) -%}
+        {%- if raw | is_number and (s.entity_id == sensor_id or raw | float > limit) -%}
           {%- set ns.listed = ns.listed + [{
             'id': s.entity_id,
             'name': s.name,
@@ -127,7 +130,7 @@ variables:
   sensor_ids: "{{ listed | map(attribute='id') | list }}"
   areas: "{{ sensor_ids | map('area_name') | select | unique | sort | join(', ') }}"
   area_ids: "{{ sensor_ids | map('area_name') | select | unique | sort | map('area_id') | list }}"
-  max_humidity: "{{ '%g' | format(listed | map(attribute='number') | max) }} %"
+  max_humidity: "{{ '%g' | format(listed | map(attribute='number') | max) ~ ' %' if listed else '' }}"
   threshold: "{{ '%g' | format(limit) }} %"
 
 actions: !input actions

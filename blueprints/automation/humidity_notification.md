@@ -19,6 +19,7 @@ Runs your actions, for example a notification, when a humidity sensor rises abov
 - To leave sensors out of an area or label, for example outdoor sensors, pick single sensors instead. With Home Assistant 2026.11 or newer you can also use **Exclude target** in the picker.
 - `value` is the reading at the moment the threshold was crossed, not after the hold time.
 - `area` is empty for sensors without an area.
+- Starting the automation by hand always runs the actions, for example to test a notification. `sensor`, `value`, `area` and `sensor_id` are empty then. The lists contain the sensors above the threshold right now; if there are none, they and `max_humidity` are empty.
 - The list variables cover all watched sensors above the threshold when the run starts, including sensors that already started a run or are still within the hold time. They use current readings, so they can differ from `value`.
 - Climate, humidifier and weather entities are only listed if they started the run.
 - Hidden sensors are not listed unless you pick them directly. Diagnostic sensors of a picked device, area, floor or label can be listed although they never start a run. Pick single sensors or exclude them to avoid this.
