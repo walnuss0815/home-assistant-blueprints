@@ -36,9 +36,11 @@ blueprint:
     actions:
       name: Actions
       description: >-
-        Notifications or similar to run. Variables: sensor (name), value
-        (reading when the threshold was crossed, with unit), area and
-        sensor_id (entity ID).
+        Notifications or similar to run. Variables for the sensor that started
+        the run: sensor (name), value (reading when the threshold was crossed,
+        with unit), area and sensor_id (entity ID). Variables for all sensors
+        above the threshold: sensors, sensors_with_values, areas, sensor_ids,
+        area_ids, max_humidity and threshold.
       selector:
         action: {}
     section_options:
@@ -80,5 +82,52 @@ variables:
     {%- set s = trigger.to_state -%}
     {{ s.state if s.domain == 'sensor' else s.attributes.current_humidity | default(s.attributes.humidity) }} %
   area: "{{ area_name(trigger.entity_id) or '' }}"
+  watched: !input sensors
+  limit: !input threshold
+  # Resolves the target like the trigger does, Home Assistant has no template function for it.
+  # shortcut: diagnostic entities of areas and devices are included, switch to resolve_target once Home Assistant has it
+  listed: >-
+    {%- set ns = namespace(targets=[], listed=[]) -%}
+    {%- for t in [watched, watched.exclude | default({})] -%}
+      {%- set labels = [t.label_id | default([])] | flatten -%}
+      {%- set floors = [t.floor_id | default([])] | flatten -%}
+      {%- set areas = [t.area_id | default([]), floors | map('floor_areas') | list, labels | map('label_areas') | list] | flatten -%}
+      {%- set devices = [t.device_id | default([]), labels | map('label_devices') | list] | flatten -%}
+      {%- set ns.targets = ns.targets + [{
+        'direct': [t.entity_id | default([])] | flatten,
+        'indirect': [areas | map('area_entities') | list, devices | map('device_entities') | list, labels | map('label_entities') | list] | flatten
+      }] -%}
+    {%- endfor -%}
+    {%- set include, exclude = ns.targets -%}
+    {%- set ids = (include.direct + include.indirect | reject('is_hidden_entity') | list)
+      | reject('in', exclude.direct + exclude.indirect)
+      | select('match', 'sensor[.]')
+      | select('is_state_attr', 'device_class', 'humidity') | list -%}
+    {#- The last entry is the reading at the crossing, used if the entity has no reading anymore. -#}
+    {%- for id in ids + [trigger.entity_id, none] -%}
+      {%- set s = states[id] if id else trigger.to_state -%}
+      {%- if s and s.entity_id not in ns.listed | map(attribute='id') | list -%}
+        {%- set raw = s.state if s.domain == 'sensor' else s.attributes.current_humidity | default(s.attributes.humidity) -%}
+        {%- if raw | is_number and (s.entity_id == trigger.entity_id or raw | float > limit) -%}
+          {%- set ns.listed = ns.listed + [{
+            'id': s.entity_id,
+            'name': s.name,
+            'text': raw ~ ' %',
+            'number': raw | float
+          }] -%}
+        {%- endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {{ ns.listed | sort(attribute='name') }}
+  sensors: "{{ listed | map(attribute='name') | join(', ') }}"
+  sensors_with_values: >-
+    {%- for s in listed -%}
+      {{ s.name }} ({{ s.text }}){{ '' if loop.last else ', ' }}
+    {%- endfor -%}
+  sensor_ids: "{{ listed | map(attribute='id') | list }}"
+  areas: "{{ sensor_ids | map('area_name') | select | unique | sort | join(', ') }}"
+  area_ids: "{{ sensor_ids | map('area_name') | select | unique | sort | map('area_id') | list }}"
+  max_humidity: "{{ '%g' | format(listed | map(attribute='number') | max) }} %"
+  threshold: "{{ '%g' | format(limit) }} %"
 
 actions: !input actions
