@@ -85,19 +85,21 @@ triggers:
       for: !input hold_time
 
 variables:
-  sensor_id: "{{ trigger.entity_id }}"
-  sensor: "{{ trigger.to_state.name }}"
+  # A manual start has no triggering entity, these stay empty then.
+  sensor_id: "{{ trigger.entity_id | default('') }}"
+  sensor: "{{ trigger.to_state.name if sensor_id else '' }}"
   # climate and water_heater report current_temperature in the system unit, without a unit attribute
   value: >-
     {%- set s = trigger.to_state -%}
-    {%- if s.domain == 'sensor' -%}
+    {%- if not sensor_id -%}
+    {%- elif s.domain == 'sensor' -%}
       {{ (s.state ~ ' ' ~ s.attributes.unit_of_measurement | default('')) | trim }}
     {%- elif s.domain == 'weather' -%}
       {{ (s.attributes.temperature ~ ' ' ~ s.attributes.temperature_unit | default('')) | trim }}
     {%- else -%}
       {{ s.attributes.current_temperature }}
     {%- endif -%}
-  area: "{{ area_name(trigger.entity_id) or '' }}"
+  area: "{{ area_name(sensor_id) or '' if sensor_id else '' }}"
   watched: !input sensors
   limit: !input threshold
   unit: !input unit
@@ -121,7 +123,7 @@ variables:
       | select('match', 'sensor[.]')
       | select('is_state_attr', 'device_class', 'temperature') | list -%}
     {#- The last entry is the reading at the crossing, used if the entity has no reading anymore. -#}
-    {%- for id in ids + [trigger.entity_id, none] -%}
+    {%- for id in ids + ([sensor_id, none] if sensor_id else []) -%}
       {%- set s = states[id] if id else trigger.to_state -%}
       {%- if s and s.entity_id not in ns.listed | map(attribute='id') | list -%}
         {%- set raw = {'sensor': s.state, 'weather': s.attributes.temperature}.get(s.domain, s.attributes.current_temperature) -%}
@@ -132,7 +134,7 @@ variables:
             {%- set celsius = {'°F': (number - 32) / 1.8, 'K': number - 273.15}.get(own, number) -%}
             {%- set number = celsius * 1.8 + 32 if unit == '°F' else celsius -%}
           {%- endif -%}
-          {%- if s.entity_id == trigger.entity_id or number < limit -%}
+          {%- if s.entity_id == sensor_id or number < limit -%}
             {%- set ns.listed = ns.listed + [{
               'id': s.entity_id,
               'name': s.name,
@@ -152,7 +154,7 @@ variables:
   sensor_ids: "{{ listed | map(attribute='id') | list }}"
   areas: "{{ sensor_ids | map('area_name') | select | unique | sort | join(', ') }}"
   area_ids: "{{ sensor_ids | map('area_name') | select | unique | sort | map('area_id') | list }}"
-  min_temperature: "{{ '%g' | format(listed | map(attribute='number') | min) }} {{ unit }}"
+  min_temperature: "{{ '%g' | format(listed | map(attribute='number') | min) ~ ' ' ~ unit if listed else '' }}"
   threshold: "{{ '%g' | format(limit) }} {{ unit }}"
 
 actions: !input actions

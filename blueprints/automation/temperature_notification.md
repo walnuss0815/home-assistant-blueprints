@@ -20,6 +20,7 @@ Runs your actions, for example a notification, when a temperature sensor drops b
 - Fridges, freezers and outdoor sensors report low temperatures all the time. Pick single sensors instead of their area. With Home Assistant 2026.11 or newer you can also use **Exclude target** in the picker.
 - `value` is the reading at the moment the threshold was crossed, not after the hold time.
 - `area` is empty for sensors without an area.
+- Starting the automation by hand always runs the actions, for example to test a notification. `sensor`, `value`, `area` and `sensor_id` are empty then. The lists contain the sensors below the threshold right now; if there are none, they and `min_temperature` are empty.
 - The list variables cover all watched sensors below the threshold when the run starts, including sensors that already started a run or are still within the hold time. They use current readings, so they can differ from `value`.
 - Climate, water heater and weather entities are only listed if they started the run. `min_temperature` treats climate and water heater readings as being in the threshold unit, so set the threshold in the unit Home Assistant uses.
 - Hidden sensors are not listed unless you pick them directly. Diagnostic sensors of a picked device, area, floor or label can be listed although they never start a run. Pick single sensors or exclude them to avoid this.
