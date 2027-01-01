@@ -214,7 +214,7 @@ automation:
         actions:
           - action: persistent_notification.create
             data:
-              message: "Low temperature: {{ sensor }} {{ value }} ({{ area }})"
+              message: "Low temperature: {{ sensors_with_values }} below {{ threshold }} in {{ areas }}, lowest {{ min_temperature }}"
         hold_time:
           hours: 0
           minutes: 5
